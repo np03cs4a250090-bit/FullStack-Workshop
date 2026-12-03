@@ -1,4 +1,55 @@
 
+<?php
+
+require_once 'functions.php';
+
+
+$courses = [
+    [
+        "title" => "Web Development",
+        "description" => "Learn HTML and CSS.",
+        "image" => "web",
+        "alt" => "Web development",
+        "category" => [
+            "Level" => "Beginner",
+            "Length" => 6
+        ]
+    ],
+
+    [
+        "title" => "Programming",
+        "description" => "Learn coding skills.",
+        "image" => "programming",
+        "alt" => "Programming",
+        "category" => [
+            "Level" => "Beginner",
+            "Length" => 5
+        ]
+    ],
+
+    [
+        "title" => "Mathematics",
+        "description" => "Improve your math skills.",
+        "image" => "math",
+        "alt" => "Mathematics",
+        "category" => [
+            "Level" => "Intermediate",
+            "Length" => 8
+        ]
+    ]
+];
+
+
+$beginnerCourses = getCoursesByLevel($courses, "Beginner");
+
+
+$courseSummaries = getCourseSummaries($courses);
+
+
+$totalWeeks = getTotalWeeks($courses);
+
+?>
+
 <!DOCTYPE html>
 <html>
 <head>
@@ -6,6 +57,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
 
 <header>
@@ -35,32 +87,74 @@
             </figure>
         </section>
 
+       
         <section id="courses">
             <h2>Popular Courses</h2>
 
             <div class="cards">
-                <article>
-                    <img src="web" alt="Web development">
-                    <h3>Web Development</h3>
-                    <p>Learn HTML and CSS.</p>
-                </article>
 
-                <article>
-                    <img src="programming" alt="Programming">
-                    <h3>Programming</h3>
-                    <p>Learn coding skills.</p>
-                </article>
+                <?php foreach ($courses as $course) { ?>
 
-                <article>
-                    <img src="math" alt="Mathematics">
-                    <h3>Mathematics</h3>
-                    <p>Improve your math skills.</p>
-                </article>
+                    <article>
+                        <img src="<?php echo $course['image']; ?>"
+                             alt="<?php echo $course['alt']; ?>">
+
+                        <h3><?php echo $course['title']; ?></h3>
+
+                        <p><?php echo $course['description']; ?></p>
+
+                        <p>Level: <?php echo $course['category']['Level']; ?></p>
+
+                        <p>Duration: <?php echo formatDuration($course['category']['Length']); ?></p>
+                    </article>
+
+                <?php } ?>
+
             </div>
         </section>
 
+        
+        <section>
+            <h2>Beginner Courses</h2>
+
+            <div class="cards">
+
+                <?php foreach ($beginnerCourses as $course) { ?>
+
+                    <article>
+                        <h3><?php echo $course['title']; ?></h3>
+                        <p><?php echo $course['description']; ?></p>
+                    </article>
+
+                <?php } ?>
+
+            </div>
+        </section>
+
+       
+        <section>
+            <h2>Course at a Glance</h2>
+
+            <ul>
+                <?php foreach ($courseSummaries as $summary) { ?>
+
+                    <li><?php echo $summary; ?></li>
+
+                <?php } ?>
+            </ul>
+        </section>
+
+       
+        <section>
+            <h2>Total Study Time</h2>
+
+            <p>Total study time: <?php echo $totalWeeks; ?> weeks</p>
+        </section>
+
+        
         <section id="resources">
             <h2>Learning Resources</h2>
+
             <ul>
                 <li><a href="https://www.w3schools.com/html/">HTML Tutorials</a></li>
                 <li><a href="https://www.w3schools.com/css/">CSS Tutorials</a></li>
@@ -85,8 +179,10 @@
 
     </div>
 
+   
     <aside>
         <h2>Study Tips</h2>
+
         <ul>
             <li>Study daily.</li>
             <li>Take short breaks.</li>

@@ -120,3 +120,115 @@ nav a {
         padding: 10px;
     }
 }
+
+
+.search-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 25px;
+}
+
+.search-form input,
+.search-form select {
+    padding: 10px;
+    border: 1px solid #ccc;
+    border-radius: 5px;
+}
+
+.search-form button {
+    padding: 10px 20px;
+    background: #174ea6;
+    color: white;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+}
+
+
+.resource-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 20px;
+}
+
+.resource-grid .card {
+    background: white;
+    padding: 15px;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+}
+
+.resource-grid .card img {
+    width: 100%;
+    height: 160px;
+    object-fit: cover;
+    border-radius: 5px;
+}
+
+.resource-grid .card a {
+    color: #174ea6;
+    text-decoration: none;
+}
+
+.pagination {
+    margin-top: 25px;
+    text-align: center;
+}
+
+.pagination a {
+    display: inline-block;
+    padding: 8px 13px;
+    margin: 3px;
+    background: #eee;
+    color: #174ea6;
+    text-decoration: none;
+    border-radius: 5px;
+}
+
+.pagination a.active {
+    background: #174ea6;
+    color: white;
+}
+
+
+.form-container {
+    max-width: 600px;
+    margin: 30px auto;
+    padding: 25px;
+    background: white;
+    border-radius: 8px;
+}
+
+.form-container label {
+    display: block;
+    margin-top: 15px;
+}
+
+.form-container input,
+.form-container select {
+    width: 100%;
+    padding: 10px;
+    margin-top: 5px;
+    box-sizing: border-box;
+}
+
+.form-container button {
+    margin-top: 20px;
+    padding: 10px 20px;
+    background: #174ea6;
+    color: white;
+    border: none;
+    cursor: pointer;
+}
+
+.form-container .resource-image {
+    max-width: 200px;
+    height: auto;
+}
+
+.errors {
+    color: #b00020;
+    background: #ffecec;
+    padding: 15px 30px;
+}

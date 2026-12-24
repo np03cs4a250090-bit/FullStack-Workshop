@@ -1,66 +1,98 @@
-
 <?php
 
+require __DIR__ . '/session_config.php';
 require __DIR__ . '/connect.php';
-require __DIR__ . '/functions.php';
 
 // Search
-$search = trim($_GET['q'] ?? '');
+$q = trim($_GET['q'] ?? '');
 
 // Course filter
-$courseId = filter_var(
+$course = filter_var(
     $_GET['course'] ?? '',
     FILTER_VALIDATE_INT
 );
 
+if ($course === false || $course < 1) {
+    $course = '';
+}
+
 // Pagination
 $page = max(1, (int)($_GET['page'] ?? 1));
 $perPage = 10;
+$offset = ($page - 1) * $perPage;
 
-// Build SQL conditions
+// Get all courses for filter dropdown
+$courseStmt = $pdo->query(
+    'SELECT CourseID, CourseName
+     FROM Course
+     ORDER BY CourseName'
+);
+
+$courses = $courseStmt->fetchAll();
+
+// Build search conditions
 $where = [];
 $params = [];
 
-if ($search !== '') {
+if ($q !== '') {
     $where[] = 'r.Title LIKE :search';
-    $params['search'] = '%' . $search . '%';
+    $params['search'] = '%' . $q . '%';
 }
 
-if ($courseId !== false && $courseId > 0) {
+if ($course !== '') {
     $where[] = 'r.CourseID = :course';
-    $params['course'] = $courseId;
+    $params['course'] = $course;
 }
 
-$whereSql = $where ? ' WHERE ' . implode(' AND ', $where) : '';
+$whereSQL = '';
 
-$fromSql = ' FROM Resource r
-             INNER JOIN Course c
-             ON r.CourseID = c.CourseID';
+if ($where) {
+    $whereSQL = ' WHERE ' . implode(' AND ', $where);
+}
 
-// Count records
-$count = $pdo->prepare(
-    'SELECT COUNT(*)' . $fromSql . $whereSql
+// Count total records
+$countSQL = "
+    SELECT COUNT(*)
+    FROM Resource r
+    INNER JOIN Course c
+    ON r.CourseID = c.CourseID
+    $whereSQL
+";
+
+$countStmt = $pdo->prepare($countSQL);
+$countStmt->execute($params);
+
+$totalRecords = (int)$countStmt->fetchColumn();
+
+// Calculate total pages
+$totalPages = max(
+    1,
+    (int)ceil($totalRecords / $perPage)
 );
 
-$count->execute($params);
-
-$totalRecords = (int)$count->fetchColumn();
-
-$totalPages = max(1, (int)ceil($totalRecords / $perPage));
-
+// Keep requested page within valid range
 $page = min($page, $totalPages);
-
 $offset = ($page - 1) * $perPage;
 
 // Get resources
-$sql = 'SELECT r.ResourceID, r.Title, r.URL,
-               c.CourseName, r.ThumbnailFile'
-       . $fromSql . $whereSql
-       . ' ORDER BY r.ResourceID DESC
-          LIMIT :limit OFFSET :offset';
+$sql = "
+    SELECT
+        r.ResourceID,
+        r.Title,
+        r.URL,
+        r.ThumbnailFile,
+        c.CourseName
+    FROM Resource r
+    INNER JOIN Course c
+    ON r.CourseID = c.CourseID
+    $whereSQL
+    ORDER BY r.ResourceID DESC
+    LIMIT :limit OFFSET :offset
+";
 
 $stmt = $pdo->prepare($sql);
 
+// Bind search parameters
 foreach ($params as $key => $value) {
     $stmt->bindValue(':' . $key, $value);
 }
@@ -72,237 +104,218 @@ $stmt->execute();
 
 $resources = $stmt->fetchAll();
 
-// Get courses for filter
-$courses = $pdo->query(
-    'SELECT CourseID, CourseName
-     FROM Course
-     ORDER BY CourseName'
-)->fetchAll();
-
 ?>
 
-
 <!DOCTYPE html>
-<html>
+<html lang="en">
+
 <head>
-    <title>EduSpace</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>EduSpace - Learning Resources</title>
+
     <link rel="stylesheet" href="style.css">
+
 </head>
 
 <body>
 
 <header>
+
     <h1>EduSpace</h1>
+
     <p>Your Gateway to Knowledge</p>
+
 </header>
 
 <nav>
+
     <a href="index.php">Home</a>
-    <a href="#resources">Resources</a>
-    <a href="add.php">Add Resource</a>
-    <a href="#contact">Contact</a>
+
+    <a href="index.php">Resources</a>
+
+    <?php if (isset($_SESSION['user_id'])): ?>
+
+        <span>
+            Welcome,
+            <?= htmlspecialchars($_SESSION['username']) ?>
+        </span>
+
+        <a href="add.php">Add Resource</a>
+
+        <a href="logout.php">Logout</a>
+
+    <?php else: ?>
+
+        <a href="login.php">Login</a>
+
+        <a href="register.php">Register</a>
+
+    <?php endif; ?>
+
 </nav>
 
-<main id="home">
+<main>
 
-    <div class="content">
+    <section class="content">
 
-        <section>
-            <h2>Welcome to EduSpace!</h2>
+        <h2>Learning Resources</h2>
 
-            <p>
-                EduSpace helps students learn new skills through
-                courses, videos and study materials.
-            </p>
+        <p>
+            Explore useful learning materials and educational resources.
+        </p>
 
-            <figure>
-                <img src="photo.jpg" alt="Books in a library">
-                <figcaption>Learn something new every day!</figcaption>
-            </figure>
-        </section>
+        <!-- Search and filter form -->
 
-        <!-- Search and Filter -->
-        <section id="resources">
+        <form method="get" action="index.php">
 
-            <h2>Learning Resources</h2>
+            <input
+                type="text"
+                name="q"
+                placeholder="Search resources..."
+                value="<?= htmlspecialchars($q) ?>"
+            >
 
-            <form method="get" action="index.php" class="search-form">
+            <select name="course">
 
-                <input
-                    type="search"
-                    name="q"
-                    placeholder="Search resources"
-                    value="<?php echo htmlspecialchars($search); ?>"
-                >
+                <option value="">All Courses</option>
 
-                <select name="course">
+                <?php foreach ($courses as $c): ?>
 
-                    <option value="">All courses</option>
+                    <option
+                        value="<?= (int)$c['CourseID'] ?>"
+                        <?= (string)$course ===
+                            (string)$c['CourseID']
+                            ? 'selected'
+                            : '' ?>
+                    >
 
-                    <?php foreach ($courses as $c): ?>
+                        <?= htmlspecialchars($c['CourseName']) ?>
 
-                        <option
-                            value="<?php echo (int)$c['CourseID']; ?>"
-                            <?php echo (string)$c['CourseID'] === (string)$courseId ? 'selected' : ''; ?>
-                        >
-                            <?php echo htmlspecialchars($c['CourseName']); ?>
-                        </option>
+                    </option>
 
-                    <?php endforeach; ?>
+                <?php endforeach; ?>
 
-                </select>
+            </select>
 
-                <button type="submit">Search</button>
+            <button type="submit">Search</button>
 
-                <a href="index.php">Reset</a>
+            <a href="index.php">Clear</a>
 
-            </form>
+        </form>
 
-            <!-- Resource Cards -->
-            <section class="resource-grid">
+        <!-- Resource cards -->
 
-                <?php if (!$resources): ?>
+        <div class="resource-grid">
 
-                    <p>No records found.</p>
+            <?php if (count($resources) > 0): ?>
 
-                <?php endif; ?>
+                <?php foreach ($resources as $resource): ?>
 
-                <?php foreach ($resources as $row): ?>
+                    <article class="resource-card">
 
-                    <article class="card">
-
-                        <?php if (!empty($row['ThumbnailFile'])): ?>
+                        <?php if (!empty($resource['ThumbnailFile'])): ?>
 
                             <img
-                                src="uploads/<?php echo rawurlencode($row['ThumbnailFile']); ?>"
-                                alt="<?php echo htmlspecialchars($row['Title']); ?>"
+                                src="uploads/<?= htmlspecialchars(
+                                    $resource['ThumbnailFile']
+                                ) ?>"
+                                alt="<?= htmlspecialchars(
+                                    $resource['Title']
+                                ) ?>"
                             >
-
-                        <?php else: ?>
-
-                           <img src="photo.jpg" alt="No image available">
 
                         <?php endif; ?>
 
                         <h3>
-                            <?php echo htmlspecialchars($row['Title']); ?>
+                            <?= htmlspecialchars($resource['Title']) ?>
                         </h3>
 
                         <p>
                             Course:
-                            <?php echo htmlspecialchars($row['CourseName']); ?>
+                            <?= htmlspecialchars($resource['CourseName']) ?>
                         </p>
 
-                        <p>
-                            <a href="<?php echo htmlspecialchars($row['URL'], ENT_QUOTES, 'UTF-8'); ?>"
-                               target="_blank"
-                               rel="noopener noreferrer">
-                                Open Resource
-                            </a>
-                        </p>
-
-                        <a href="edit.php?id=<?php echo (int)$row['ResourceID']; ?>">
-                            Edit
+                        <a
+                            href="<?= htmlspecialchars($resource['URL']) ?>"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                        >
+                            View Resource
                         </a>
 
-                        |
+                        <?php if (isset($_SESSION['user_id'])): ?>
 
-                        <a href="delete.php?id=<?php echo (int)$row['ResourceID']; ?>">
-                            Delete
-                        </a>
+                            <p>
+                                <a href="edit.php?id=<?= (int)$resource['ResourceID'] ?>">
+                                    Edit
+                                </a>
+
+                                |
+
+                                <a href="delete.php?id=<?= (int)$resource['ResourceID'] ?>">
+                                    Delete
+                                </a>
+                            </p>
+
+                        <?php endif; ?>
 
                     </article>
 
                 <?php endforeach; ?>
 
-            </section>
+            <?php else: ?>
 
-            <!-- Pagination -->
+                <p>No records found.</p>
+
+            <?php endif; ?>
+
+        </div>
+
+        <!-- Pagination -->
+
+        <?php if ($totalPages > 1): ?>
+
             <div class="pagination">
 
-                <?php for ($i = 1; $i <= $totalPages; $i++): ?>
+                <?php if ($page > 1): ?>
 
-                    <?php
-
-                    $linkParams = ['page' => $i];
-
-                    if ($search !== '') {
-                        $linkParams['q'] = $search;
-                    }
-
-                    if ($courseId !== false && $courseId > 0) {
-                        $linkParams['course'] = $courseId;
-                    }
-
-                    $url = 'index.php?' . http_build_query($linkParams);
-
-                    ?>
-
-                    <a
-                        href="<?php echo htmlspecialchars($url); ?>"
-                        class="<?php echo $i === $page ? 'active' : ''; ?>"
-                    >
-                        <?php echo $i; ?>
+                    <a href="?q=<?= urlencode($q) ?>&course=<?= urlencode((string)$course) ?>&page=<?= $page - 1 ?>">
+                        Previous
                     </a>
 
-                <?php endfor; ?>
+                <?php endif; ?>
+
+                <span>
+                    Page <?= $page ?> of <?= $totalPages ?>
+                </span>
+
+                <?php if ($page < $totalPages): ?>
+
+                    <a href="?q=<?= urlencode($q) ?>&course=<?= urlencode((string)$course) ?>&page=<?= $page + 1 ?>">
+                        Next
+                    </a>
+
+                <?php endif; ?>
 
             </div>
 
-        </section>
+        <?php endif; ?>
 
-        <section id="media">
-
-            <h2>Educational Media</h2>
-
-            <h3>Video Tutorial</h3>
-
-            <video width="100%" controls>
-                <source src="video.mp4" type="video/mp4">
-            </video>
-
-            <h3>Audio Learning</h3>
-
-            <audio controls>
-                <source src="audio.mp3" type="audio/mpeg">
-            </audio>
-
-        </section>
-
-    </div>
-
-    <aside>
-
-        <h2>Study Tips</h2>
-
-        <ul>
-            <li>Study daily.</li>
-            <li>Take short breaks.</li>
-            <li>Practice regularly.</li>
-            <li>Make notes.</li>
-            <li>Revise lessons.</li>
-        </ul>
-
-        <hr>
-
-        <h2>Announcements</h2>
-
-        <p>New study materials are available!</p>
-
-    </aside>
+    </section>
 
 </main>
 
-<footer id="contact">
+<footer>
 
-    <h3>EduSpace - Student Learning Hub</h3>
-
-    <p>Email: eduspace@example.com</p>
-
-    <p>Copyright &copy; 2026 EduSpace</p>
+    <p>&copy; <?= date('Y') ?> EduSpace. All rights reserved.</p>
 
 </footer>
 
 </body>
+
 </html>

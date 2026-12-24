@@ -1,6 +1,5 @@
-
 <?php
-
+require __DIR__ . '/auth_check.php';
 require __DIR__ . '/connect.php';
 
 $errors = [];
